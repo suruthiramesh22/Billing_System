@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Hotel Billing System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- jsPDF for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Header -->
+        <header class="glass-header">
+            <div class="header-left">
+                <h1><i class="fas fa-utensils"></i> SmartMess Billing</h1>
+            </div>
+            <div class="header-right">
+                <button id="btn-manage-menu" class="btn btn-outline"><i class="fas fa-edit"></i> Manage Menu</button>
+                <button id="btn-sales-report" class="btn btn-outline"><i class="fas fa-chart-line"></i> Sales Reports</button>
+            </div>
+        </header>
+
+        <!-- Main Content (Split Layout) -->
+        <main class="main-layout">
+            <!-- Left: Menu Section -->
+            <section class="menu-section glass-panel">
+                <div class="section-header">
+                    <h2>Our Menu</h2>
+                    <div class="search-bar">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="search-menu" placeholder="Search items...">
+                    </div>
+                </div>
+                <div class="menu-grid" id="menu-grid">
+                    <!-- Menu items will be injected here via JS -->
+                </div>
+            </section>
+
+            <!-- Right: Current Order / Billing -->
+            <section class="billing-section glass-panel">
+                <div class="section-header">
+                    <h2>Current Order</h2>
+                    <span class="order-id" id="current-order-id"></span>
+                </div>
+                
+                <div class="cart-container">
+                    <div class="cart-items" id="cart-items">
+                        <!-- Cart items injected here -->
+                        <div class="empty-cart-msg">
+                            <i class="fas fa-shopping-basket"></i>
+                            <p>Cart is empty</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="billing-summary">
+                    <div class="summary-line">
+                        <span>Subtotal</span>
+                        <span id="subtotal">₹0.00</span>
+                    </div>
+                    <div class="summary-line">
+                        <span>Tax (0%)</span>
+                        <span id="tax">₹0.00</span>
+                    </div>
+                    <div class="summary-line total-line">
+                        <span>Total</span>
+                        <span id="total" class="highlight-total">₹0.00</span>
+                    </div>
+                </div>
+
+                <div class="billing-actions">
+                    <button id="btn-clear-cart" class="btn btn-danger"><i class="fas fa-trash"></i> Clear</button>
+                    <button id="btn-generate-invoice" class="btn btn-secondary"><i class="fas fa-file-invoice"></i> Invoice</button>
+                    <button id="btn-pay-now" class="btn btn-primary"><i class="fas fa-wallet"></i> Pay Now</button>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Navigation for Mobile -->
+        <nav class="mobile-nav">
+            <button class="nav-item active" data-tab="menu">
+                <i class="fas fa-utensils"></i>
+                <span>Menu</span>
+            </button>
+            <button class="nav-item" data-tab="billing">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Cart</span>
+                <span class="cart-badge" id="cart-badge">0</span>
+            </button>
+            <button class="nav-item" data-tab="admin">
+                <i class="fas fa-edit"></i>
+                <span>Menu</span>
+            </button>
+            <button class="nav-item" data-tab="reports">
+                <i class="fas fa-chart-line"></i>
+                <span>Reports</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Modals -->
+    
+    <!-- Payment Modal -->
+    <div id="payment-modal" class="modal">
+        <div class="modal-content glass-modal">
+            <span class="close-modal">&times;</span>
+            <h2>Complete Payment</h2>
+            <div class="payment-amount">
+                <p>Total Amount: <span id="payment-total">₹0.00</span></p>
+            </div>
+            <div class="payment-options">
+                <button class="btn btn-payment-method active" data-method="cash"><i class="fas fa-money-bill-wave"></i> Cash</button>
+                <button class="btn btn-payment-method" data-method="qr"><i class="fas fa-qrcode"></i> QR Code</button>
+            </div>
+            
+            <div id="qr-section" class="qr-section hidden">
+                <p>Scan & Pay</p>
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=UPI://pay?pa=suruthi@upi&pn=SuruthiHotel&cu=INR" alt="QR Code" class="qr-image">
+            </div>
+
+            <button id="btn-confirm-payment" class="btn btn-primary btn-block" style="margin-top: 20px;">Confirm Payment</button>
+        </div>
+    </div>
+
+    <!-- Manage Menu Modal -->
+    <div id="manage-menu-modal" class="modal">
+        <div class="modal-content glass-modal modal-lg">
+            <span class="close-modal">&times;</span>
+            <h2>Manage Menu</h2>
+            
+            <div class="add-item-form">
+                <input type="hidden" id="edit-item-id">
+                <input type="text" id="item-name" placeholder="Item Name" required>
+                <input type="number" id="item-price" placeholder="Price (₹)" required>
+                <input type="text" id="item-image" placeholder="Image URL" required>
+                <button id="btn-save-item" class="btn btn-primary"><i class="fas fa-plus"></i> <span id="save-btn-text">Save</span></button>
+                <button id="btn-cancel-edit" class="btn btn-outline" style="display: none;"><i class="fas fa-times"></i> Cancel</button>
+            </div>
+
+            <div class="admin-menu-list">
+                <table class="glass-table">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>Name</th>
+                            <th>Price</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-menu-tbody">
+                        <!-- Admin menu items injected here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sales Report Modal -->
+    <div id="sales-report-modal" class="modal">
+        <div class="modal-content glass-modal modal-lg">
+            <span class="close-modal">&times;</span>
+            <h2>Sales Report (Current Month)</h2>
+            
+            <div class="report-summary-cards">
+                <div class="report-card glass-card">
+                    <i class="fas fa-shopping-cart"></i>
+                    <div class="report-data">
+                        <h4>Total Orders</h4>
+                        <span id="report-total-orders">0</span>
+                    </div>
+                </div>
+                <div class="report-card glass-card">
+                    <i class="fas fa-rupee-sign"></i>
+                    <div class="report-data">
+                        <h4>Total Revenue</h4>
+                        <span id="report-total-revenue">₹0.00</span>
+                    </div>
+                </div>
+                <div class="report-card glass-card">
+                    <i class="fas fa-star"></i>
+                    <div class="report-data">
+                        <h4>Most Sold Item</h4>
+                        <span id="report-most-sold">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="report-actions" style="margin-top: 20px; text-align: right;">
+                <button id="btn-download-csv" class="btn btn-primary"><i class="fas fa-file-csv"></i> Download Monthly Report (CSV)</button>
+            </div>
+
+            <div class="recent-orders" style="margin-top: 20px;">
+                <h3>Recent Orders (This Month)</h3>
+                <div style="max-height: 300px; overflow-y: auto;">
+                    <table class="glass-table">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Date</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-orders-tbody">
+                            <!-- Orders injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
